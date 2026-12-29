@@ -1,106 +1,150 @@
-import { SettingsForm, SettingsValueField, Switch } from './primitives.ts'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import { formLabels, type SettingsLocaleKey } from './locales.ts'
-import type { ProxyTrustSettingsFace } from './controller.ts'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { SegmentedControl, SettingsForm, SettingsValueField, Switch } from './primitives.ts'
+import type { SettingsFieldState } from './primitives.ts'
+import type { ProxyTrustSettingsFace, ProxyTrustSettingsState } from './controller.ts'
+import type { SettingsLocaleKey } from './locales.ts'
+import { formLabels } from './locales.ts'
 import css from './Section.module.css'
 
+/**
+ * The remote-access section: the page identity and leave action the settings
+ * shell supplies, this plugin's copy, and the face its registration injects.
+ */
 export type ProxyTrustSectionProps =
-  PropsRuntime<'settings.section'>
+  & PropsRuntime<'settings.section'>
   & PropsLocale<'proxyTrust.settings'>
   & InjectFace<ProxyTrustSettingsFace>
 
-type Translate = (key: SettingsLocaleKey) => string
-
-function SwitchRow(props: { t: Translate; label: SettingsLocaleKey; hint: SettingsLocaleKey; checked: boolean; disabled: boolean; onChange: (next: boolean) => void }) {
-  const { t } = props
-  return (
-    <div className={css.row}>
-      <div className={css.rowText}>
-        <span className={css.rowLabel} id={`proxy-trust-${props.label}`}>{t(props.label)}</span>
-        <p className={css.rowHint}>{t(props.hint)}</p>
-      </div>
-      <Switch checked={props.checked} label={t(props.label)} disabled={props.disabled}
-        className={css.rowSwitch} onChange={props.onChange} />
-    </div>
-  )
-}
-
+/**
+ * Render the remote-access section.
+ * @param props - the section's translation, state binding, and form actions.
+ * @returns the section element.
+ */
 export function ProxyTrustSection(props: ProxyTrustSectionProps) {
   const { t } = props
-  const state = props.useProxyTrustSettings(snapshot => snapshot)
-  const locked = !state.writable
-  const skipping = state.skipAuth.text === 'true'
-  const flag = (field: string) => (next: boolean): void => { props.edit(field, next ? 'true' : 'false') }
-  const field = (id: string, label: SettingsLocaleKey, hint: SettingsLocaleKey, placeholder: SettingsLocaleKey, name: 'hosts' | 'crossSiteReferrers' | 'listenAddress' | 'listenPort' | 'listenAllow' | 'peerAllow', disabled: boolean, numeric = false) => (
-    <SettingsValueField
-      id={id}
-      label={t(label)}
-      hint={t(hint)}
-      placeholder={t(placeholder)}
-      {...numeric ? { numeric: true } : {}}
-      overriddenLabel={t('overridden')}
-      resetLabel={t('reset')}
-      invalidLabel={t('invalid')}
-      disabled={disabled}
-      {...state[name]}
-      onEdit={(text) => { props.edit(name, text) }}
-      onReset={() => { props.resetField(name) }}
-    />
-  )
+  const state = props.useProxyTrustSettings(current => current)
+  const enabled = state.accessMode.text !== 'native'
+  const ownListen = state.listenEnabled.text === 'true'
+
+  const field = (
+    name: keyof ProxyTrustSettingsState,
+    label: SettingsLocaleKey,
+    hint: SettingsLocaleKey,
+    placeholder: SettingsLocaleKey,
+    numeric = false,
+    disabled = false,
+  ) => {
+    const value = state[name] as SettingsFieldState
+    return (
+      <SettingsValueField
+        id={`proxy-trust-${name}`}
+        label={t(label)}
+        hint={t(hint)}
+        placeholder={t(placeholder)}
+        numeric={numeric}
+        text={value.text}
+        overridden={value.overridden}
+        invalid={value.invalid}
+        overriddenLabel={t('overridden')}
+        resetLabel={t('reset')}
+        invalidLabel={t('invalid')}
+        disabled={disabled || !state.writable || !state.available}
+        onEdit={(text) => { props.edit(name, text) }}
+        onReset={() => { props.resetField(name) }}
+      />
+    )
+  }
+
+  const toggle = (name: keyof ProxyTrustSettingsState, label: SettingsLocaleKey, hint: SettingsLocaleKey) => {
+    const value = state[name] as SettingsFieldState
+    return (
+      <div className={css.row}>
+        <div className={css.rowText}>
+          <span className={css.rowLabel}>{t(label)}</span>
+          <span className={css.rowHint}>{t(hint)}</span>
+        </div>
+        <div className={css.rowSwitch}>
+          <Switch
+            checked={value.text === 'true'}
+            disabled={!state.writable || !state.available}
+            onChange={(next) => { props.edit(name, next ? 'true' : 'false') }}
+            label={t(label)}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
-    <div className={css.section}>
-      <header className={css.header}>
+    <div className={css.section} data-testid="proxy-trust-section">
+      <div className={css.header}>
         <h2 className={css.title}>{t('title')}</h2>
         <p className={css.intro}>{t('description')}</p>
-      </header>
-      {skipping && state.exposed
+      </div>
+
+      {state.exposed
         ? (
-          <p className={css.warning} role="alert" data-testid="proxy-trust-warning">
+          <div className={css.warning} role="alert" data-testid="proxy-trust-warning">
             <span className={css.warningTitle}>{t('warningTitle')}</span>
-            {t('warningBody')}
-          </p>
+            <span>{t('warningBody')}</span>
+          </div>
         )
         : null}
-      <SettingsForm labels={formLabels(t)} state={state} onSave={props.save} onDiscard={props.discard}>
-        <section className={css.group} aria-labelledby="proxy-trust-hosts-heading">
-          <h3 className={css.heading} id="proxy-trust-hosts-heading">{t('hostsTitle')}</h3>
-          <SwitchRow t={t} label="hostsAny" hint="hostsAnyHint" checked={state.hostsAny.text === 'true'} disabled={locked} onChange={flag('hostsAny')} />
-          {field('proxy-trust-hosts', 'hosts', 'hostsHint', 'hostsPlaceholder', 'hosts', locked || state.hostsAny.text === 'true')}
-          {state.cliHosts.length > 0
+
+      <SettingsForm
+        labels={formLabels(t)}
+        state={state}
+        onSave={props.save}
+        onDiscard={props.discard}
+      >
+        <div className={css.group} data-testid="proxy-trust-access">
+          <h3 className={css.heading}>{t('accessTitle')}</h3>
+          <SegmentedControl
+            id="proxy-trust-access-mode"
+            value={state.accessMode.text}
+            options={[
+              { value: 'native', label: t('modeNative'), title: t('modeNativeHint') },
+              { value: 'proxy', label: t('modeProxy'), title: t('modeProxyHint') },
+              { value: 'open', label: t('modeOpen'), title: t('modeOpenHint') },
+            ]}
+            label={t('accessMode')}
+            disabled={!state.writable || !state.available}
+            onChange={(next) => { props.edit('accessMode', next) }}
+          />
+          <p className={css.rowHint}>
+            {t('accessModeHint')}
+          </p>
+          <p className={css.rowHint} data-testid="proxy-trust-reachable">
+            {state.offLoopback ? t('reachable') : t('loopbackOnly')}
+          </p>
+          {enabled && state.accessMode.text === 'proxy'
             ? (
-              <div className={css.cli}>
-                <span className={css.cliLabel}>{t('cliHosts')}</span>
-                <ul className={css.cliList}>
-                  {state.cliHosts.map(host => <li key={host}><code>{host}</code></li>)}
-                </ul>
-              </div>
+              <>
+                {field('proxyHeader', 'proxyHeader', 'proxyHeaderHint', 'proxyHeaderPlaceholder')}
+                {field('proxyValue', 'proxyValue', 'proxyValueHint', 'proxyValuePlaceholder')}
+              </>
             )
             : null}
-        </section>
-        <section className={css.group} aria-labelledby="proxy-trust-peers-heading">
-          <h3 className={css.heading} id="proxy-trust-peers-heading">{t('peersTitle')}</h3>
-          {field('proxy-trust-peer-allow', 'peerAllow', 'peerAllowHint', 'peerAllowPlaceholder', 'peerAllow', locked)}
-        </section>
-        <section className={css.group} aria-labelledby="proxy-trust-listener-heading">
-          <h3 className={css.heading} id="proxy-trust-listener-heading">{t('listenTitle')}</h3>
-          <SwitchRow t={t} label="listenEnabled" hint="listenEnabledHint" checked={state.listenEnabled.text === 'true'} disabled={locked} onChange={flag('listenEnabled')} />
-          {field('proxy-trust-listen-address', 'listenAddress', 'listenAddressHint', 'listenAddressPlaceholder', 'listenAddress', locked || state.listenEnabled.text !== 'true')}
-          {field('proxy-trust-listen-port', 'listenPort', 'listenPortHint', 'listenPortPlaceholder', 'listenPort', locked || state.listenEnabled.text !== 'true', true)}
-          {field('proxy-trust-listen-allow', 'listenAllow', 'listenAllowHint', 'listenAllowPlaceholder', 'listenAllow', locked || state.listenEnabled.text !== 'true')}
-        </section>
-        <section className={css.group} aria-labelledby="proxy-trust-login-heading">
-          <h3 className={css.heading} id="proxy-trust-login-heading">{t('loginTitle')}</h3>
-          <SwitchRow t={t} label="skipAuth" hint="skipAuthHint" checked={skipping} disabled={locked} onChange={flag('skipAuth')} />
-        </section>
-        <section className={css.group} aria-labelledby="proxy-trust-cross-site-heading">
-          <h3 className={css.heading} id="proxy-trust-cross-site-heading">{t('crossSiteTitle')}</h3>
-          <SwitchRow t={t} label="crossSite" hint="crossSiteHint" checked={state.crossSiteNavigation.text === 'true'} disabled={locked} onChange={flag('crossSiteNavigation')} />
-          {field('proxy-trust-referrers', 'referrers', 'referrersHint', 'referrersPlaceholder', 'crossSiteReferrers', locked || state.crossSiteNavigation.text !== 'true')}
-        </section>
-        <section className={css.group} aria-labelledby="proxy-trust-browser-heading">
-          <h3 className={css.heading} id="proxy-trust-browser-heading">{t('pageTitle')}</h3>
-          <SwitchRow t={t} label="ownsHost" hint="ownsHostHint" checked={state.ownsHost.text === 'true'} disabled={locked} onChange={flag('ownsHost')} />
-        </section>
+        </div>
+
+        <div className={css.group} data-testid="proxy-trust-listener">
+          <h3 className={css.heading}>{t('listenTitle')}</h3>
+          {toggle('listenEnabled', 'listenEnabled', 'listenEnabledHint')}
+          {ownListen
+            ? (
+              <>
+                {field('listenAddress', 'listenAddress', 'listenAddressHint', 'listenAddressPlaceholder')}
+                {field('listenPort', 'listenPort', 'listenPortHint', 'listenPortPlaceholder', true)}
+                {field('listenAllow', 'listenAllow', 'listenAllowHint', 'listenAllowPlaceholder')}
+              </>
+            )
+            : null}
+        </div>
+
+        <div className={css.group} data-testid="proxy-trust-browser">
+          <h3 className={css.heading}>{t('pageTitle')}</h3>
+          {toggle('ownsHost', 'ownsHost', 'ownsHostHint')}
+        </div>
       </SettingsForm>
     </div>
   )

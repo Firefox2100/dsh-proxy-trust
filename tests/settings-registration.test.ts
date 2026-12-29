@@ -13,7 +13,8 @@ vi.mock('../src/client/settings/controller.ts', () => ({
   },
 }))
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
+vi.mock('../src/client/settings/primitives.ts', () => ({
+  SegmentedControl: () => null,
   SettingsForm: (props: { children?: unknown }) => props.children,
   SettingsValueField: () => null,
   Switch: () => null,
@@ -22,7 +23,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 import { registerSettings } from '../src/client/settings/index.ts'
 import { ProxyTrustSectionSlot } from '../src/client/settings/SectionBoundary.tsx'
 import { dictionaries } from '../src/client/settings/locales.ts'
-import { ENTRY_ID } from '../src/shared/ids.ts'
+import { ENTRY_ID } from '../src/shared/access.ts'
 
 const NAMESPACE = 'proxyTrust.settings'
 

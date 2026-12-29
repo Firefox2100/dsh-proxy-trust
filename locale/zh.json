@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "代理信任",
-    "description": "让 DSH Web UI 在带身份验证的反向代理后运行，并分别控制主机信任、登录、跨站导航和网络监听。"
+    "description": "让 DSH Web UI 可以被另一台设备、反向代理、VPN 或容器网络访问，并显式选择 DSH 接纳谁。"
   }
 }

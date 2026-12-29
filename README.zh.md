@@ -2,16 +2,31 @@
 
 [English](README.md)
 
-`dsh-proxy-trust` 用于把 DeepSeek Harness（DSH）Web UI 放到反向代理后面。它适合由 Cloudflare Access 等前置代理负责访问控制，而 DSH 继续监听私有地址或回环地址的部署方式。
+`dsh-proxy-trust` 让 DeepSeek Harness（DSH）的 Web UI 可以从另一台设备、反向代理、Tailscale 之类的 VPN 或容器网络访问，并且由你决定 DSH 接纳谁：DSH 自己的登录（`native`，默认）、代理添加的请求头（`proxy`），或任何通过了 DSH 主机与来源校验的请求（`open`）。
 
-插件不会替换 DSH 的连接服务。它只在运行时调整几项检查，而且每项都能单独控制。所有选项默认关闭。
+它不替换 DSH 的任何服务：在 connection 服务上注册一个身份提供者，可选地把页面标记为「拥有自己的 host」，在 DSH 拒绝通配绑定时再开一个 TCP 监听器转发过去。每个开关都在每次请求时读取，保存后下一次请求即生效，无需重载。
 
-安装后可在 `设置 > 反向代理` 中配置，也可以直接修改对应 Profile 下的 `cordis.patch.yml`。
+## DSH 如何决定是否放行一个浏览器请求
 
-## 环境要求
+DSH 回答两个独立的问题：
 
-- DSH `>=0.2.2-rc.1 <0.3.0`
-- Node.js 22 或更高版本
+1. **请求来自可信的页面地址吗？** 一道 `Host`/`Origin` 围栏接受 `localhost`、DSH 自己绑定的地址，以及 `--trusted-host` 列出的主机名。用其他名字打开的页面在这一步就被拒绝。
+2. **请求属于 owner 吗？** 身份来自身份提供者：启动令牌 cookie、扫码登录链接，或插件注册的提供者。
+
+本插件只回答第二个问题，不碰围栏：通过代理域名访问的页面仍然需要 `--trusted-host app.example`（或 profile 里的 `trustedHosts`）。改变的是围栏之后谁能进来。
+
+| `accessMode` | 插件放行谁 |
+|---|---|
+| `native`（默认） | 谁都不由插件放行：DSH 的令牌与扫码登录说了算，插件处于静默状态。 |
+| `proxy` | 携带 `proxyHeader` 指定请求头的请求；`proxyValue` 非空时值必须相等。用于「代理先鉴权，再把请求交给 DSH」的部署。 |
+| `open` | 任何已经通过围栏的请求。用于可信局域网、VPN，或以可达性为边界的容器网络。 |
+
+`open` 与 `proxy` 把请求当作 DSH 进程的 **owner** 放行：可调用工具、读写文件、开启会话。请只在「网络本身就是边界」的地方使用，并留意插件在可越出回环时给出的告警。
+
+## 要求
+
+- DSH `>=0.3.0-rc.1 <0.4.0`。DSH 0.2.x 的认证结构不同，已不再支持。
+- Node.js 22 或更新（DSH 0.3.0 本身要求 24.22.3+）。
 
 ## 安装
 
@@ -19,82 +34,95 @@
 dsh plugin --profile web add dsh-proxy-trust
 ```
 
-之后照常启动 Web Profile 即可。通过 `--trusted-host` 传入的主机名仍然有效，并会与插件中配置的主机名合并。
+本地 checkout 可以用 Plugin Manager 的 **Add plugin → 本地目录**指向仓库，或：
+
+```sh
+dsh plugin --profile dev add link:D:/path/to/dsh-proxy-trust
+```
+
+设置位于 **Settings → Proxy Trust**（中文界面为「代理信任」）。
 
 ## 配置项
 
-大多数修改保存后立即生效。`ownsHost` 要到下次加载页面时才会生效；修改额外监听地址或端口时，插件会关闭并重新打开对应端口。
-
 | 配置项 | 作用 |
 |---|---|
-| `hosts` | 添加浏览器访问 DSH 时使用的主机名，例如 `app.example` 或 `app.example:8443`。这些值会与 `--trusted-host` 合并。 |
-| `hostsAny` | 接受任意 `Host`。开启后忽略主机列表，但 DSH 的 Origin 和跨站检查仍然有效。 |
-| `skipAuth` | 不再要求 DSH 启动令牌和会话 Cookie。此时前置代理是唯一的登录验证层。 |
-| `crossSiteNavigation` | 允许跨站顶层 `GET` 导航访问 `/`、`/index.html` 或 `/connect`。Fetch 请求、上传、其他路径和 WebSocket 升级都不会被放行。 |
-| `crossSiteReferrers` | 把跨站导航限制到指定来源，例如 `https://team.cloudflareaccess.com`。留空表示不限制 Referer。 |
-| `ownsHost` | 在页面中设置 `__DSH_TRANSPORT__.ownsHost`。即使通过代理或网络地址访问，DSH 也会显示仅供本机使用的功能，例如“打开配置文件”。 |
-| `listenEnabled` | 打开第二个 TCP 监听端口，并把连接转发到 DSH 自己的监听端口。这样可以在不修改 DSH 监听地址的情况下对外提供网络访问。 |
-| `listenAddress` | 额外监听使用的地址。留空或填写 `0.0.0.0` 表示所有 IPv4 网卡；IPv6 使用 `::`。 |
-| `listenPort` | 额外监听使用的端口，默认是 `3081`，不能与 DSH 自己的端口相同。 |
-| `listenAllow` | 允许连接额外监听端口的客户端 IP 或 CIDR 网段。留空表示允许所有能访问该端口的客户端。列表非空但没有有效条目时，所有客户端都会被拒绝。 |
+| `accessMode` | `native`、`proxy`、`open`，含义见上表。 |
+| `proxyHeader` | `proxy` 模式读取的请求头名，默认 `x-dsh-proxy-trust`；比较前统一转小写。 |
+| `proxyValue` | `proxy` 模式要求的请求头值。留空表示接受任意值，适合由代理覆盖写入的场景。 |
+| `ownsHost` | 在页面上设置 `__DSH_TRANSPORT__.ownsHost`，DSH 于是把页面当作本机页面：设置文档、「打开配置文件」、文件浏览等本机能力可用，即使页面是用其他地址打开的。下次加载页面时生效。 |
+| `listenEnabled` | 额外开一个 TCP 监听器并转发到 DSH 自己的监听器，在 DSH 不支持通配绑定时提供网络绑定。 |
+| `listenAddress` | 额外监听器的地址。留空或 `0.0.0.0` 表示所有 IPv4 接口；IPv6 用 `::`。 |
+| `listenPort` | 额外监听器的端口，默认 `3081`，必须与 DSH 的端口不同。 |
+| `listenAllow` | 允许使用额外监听器的地址或 CIDR 网段。留空表示不限制；非空但没有任何有效条目时谁都不放行。 |
 
-也可以在 Profile Patch 中写入相同配置：
+同样的值也可以写进 profile 的 patch：
 
 ```yaml
 # $DSH_HOME/profiles/<name>/cordis.patch.yml
 - id: proxy-trust
   name: dsh-proxy-trust
   config:
-    hosts:
-      - app.example
-    skipAuth: true
+    accessMode: proxy
+    proxyValue: change-me
+    ownsHost: true
 ```
 
-不要修改这里的行 ID。`proxy-trust` 同时也是插件设置界面使用的命名空间。
+不要改行 ID：`proxy-trust` 同时也是 UI 使用的设置命名空间。
 
-## 使用额外监听
+## 使用场景
 
-DSH 0.2.2 不接受 `0.0.0.0` 这样的通配监听地址。插件提供的额外监听本质上是运行在 DSH 进程内的 TCP 转发器。它不会解析流量，而是直接转发 HTTP、WebSocket 和 TLS 连接，因此 Host、Origin、令牌和 Cookie 检查仍由 DSH 完成。
+### 局域网里的另一台机器，或 Tailscale
 
-使用时需要注意：
-
-- 经过转发后，DSH 看到的连接来源是它自己的监听端，通常为 `127.0.0.1`。插件仍会使用真实客户端地址检查 `listenAllow`，并在拒绝日志中记录该地址。
-- 如果额外监听对回环地址以外的网络开放，远程客户端可以发送 `Host: localhost`。因此 Host 检查本身不能作为访问边界，请配合 `listenAllow`、防火墙或带身份验证的代理使用。
-- 额外监听最多同时接受 512 个连接。
-- 地址无效、端口被占用或没有监听权限时，插件只会记录警告，不会导致 DSH 停止运行。
-- 防火墙规则和容器端口映射需要自行配置。
-
-下面的例子只允许 Tailscale 网段和一个局域网网段访问：
-
-```yaml
-- id: proxy-trust
-  name: dsh-proxy-trust
-  config:
-    listenEnabled: true
-    listenAddress: 0.0.0.0
-    listenPort: 3081
-    listenAllow:
-      - 100.64.0.0/10
-      - 192.168.1.0/24
-    hosts:
-      - dsh.example.com
+```sh
+# 绑定那台机器能访问到的地址；绑定地址本身就能通过围栏校验。
+dsh --profile web --host 192.168.1.20 --port 3080
 ```
 
-## 安全说明
+在另一台机器上打开 `http://192.168.1.20:3080`。对端页面不是回环地址，能否使用 DSH 的本机功能由 `ownsHost` 决定。登录方式由 `accessMode` 决定：保持 `native` 就在那台机器上打开 DSH 打印的带令牌 URL；设成 `open` 则无需令牌直接接纳。
 
-`skipAuth` 会移除 DSH 的浏览器登录检查。任何能通过受信主机访问实例的人都会被视为已经登录。如果插件发现登录已跳过，而且实例可以从 localhost 以外访问，设置页面和 DSH 日志都会给出警告。
+### 带身份验证的反向代理之后
 
-如果实例可以被远程访问，只有在所有访问路径都经过身份验证代理时，才应开启 `skipAuth`。额外监听也要限制来源，避免客户端绕过代理直接连接。仅监听回环地址的实例可以使用该选项，而不会因此对外开放。如果你的部署仍需要 DSH 的令牌登录，请保持 `skipAuth` 关闭，其他功能可以单独使用。
+```sh
+dsh --profile web --trusted-host app.example      # TLS 由代理终结
+```
 
-`crossSiteNavigation` 的放行范围很小。它只会忽略三个指定路径上文档导航请求的跨站标记，最终是否信任请求仍由原有的 Host 和 Origin 检查决定。
+设置 `accessMode: proxy`，并让代理在每个请求上覆盖该请求头，同时剥离客户端自带的同名头：
+
+```nginx
+proxy_set_header X-DSH-Proxy-Trust "change-me";
+```
+
+Cloudflare Access、Authelia、oauth2-proxy 等网关同理。`--host` 可以保持 `127.0.0.1`，代理是通往 DSH 的唯一路径。
+
+### 容器
+
+把容器端口发布在回环上（`docker run -p 127.0.0.1:3080:3080`）不需要任何额外配置：浏览器仍然访问 `127.0.0.1`，转发后的 `Host` 仍是回环，DSH 自己的登录可用。发布到局域网地址（`-p 0.0.0.0:3080:3080`）后地址不再是回环：需要把它加进 `--trusted-host`（放行则由本插件的 `open`/`proxy` 模式负责），需要本机功能时再打开 `ownsHost`。容器内要用 `--host $(hostname -i)` 之类绑定具体地址：DSH 拒绝通配绑定，这正是额外监听器存在的场景。
+
+### 通配绑定
+
+DSH 拒绝 `0.0.0.0`/`::`，因为那会一次暴露所有接口。`listenEnabled` 用 DSH 进程内的纯 TCP 转发器绕开它：HTTP、WebSocket、TLS 原样透传，不解析流量，主机、来源、认证检查仍由 DSH 执行。
+
+随之而来的几点：
+
+- DSH 把转发的连接看作来自自己的监听器（通常是 `127.0.0.1`）。插件仍用真实客户端地址做 `listenAllow` 判断与拒绝日志。
+- 远端客户端可以对着暴露在回环之外的监听器发送 `Host: localhost`。Host 头从来不是访问边界，请用 `listenAllow`、防火墙或带身份验证的代理。
+- 监听器上限 512 个并发连接。
+- 地址非法、端口被占用、缺少绑定权限时只告警，DSH 照常运行。
+- 防火墙规则与容器端口映射仍由你负责。
+
+## 安全
+
+`proxy` 与 `open` 会把请求当作 DSH 进程的 owner 放行。任何能访问到被接纳地址的人都能调用工具、读取文件、开启会话。只在你愿意直接交出 shell 的边界内使用——局域网、VPN、或代理。
+
+- 非 `native` 模式且实例可从回环之外访问时，设置页与 DSH 日志都会给出告警。
+- `proxy` 模式下代理必须剥离客户端自带的 `proxyHeader` 并写入自己的值，否则客户端可以伪造请求头放行自己。
+- 用额外监听器时务必限制 `listenAllow`；仅靠 `Host` 校验并不能限制谁能连上。
 
 ## 兼容性
 
-插件会包装 DSH 连接服务的几个私有成员，包括受信主机列表、浏览器认证对象和请求信任方法。这些成员不属于 DSH 的公开插件 API。
+插件只使用公开扩展点：用 `connection.authentication.register(provider)` 接纳请求，用页面契约 `__DSH_TRANSPORT__.ownsHost` 声明本机页面，用 `webServer.port`/`webServer.host` 定位转发目标。不包装任何私有成员。
 
-每个 Hook 在安装前都会检查运行时结构。如果 DSH 更新改变了所需成员，对应功能会保持关闭，插件只记录警告，不会阻止 DSH 启动。卸载插件时，原有对象和方法会恢复。
-
-当前支持 DSH `>=0.2.2-rc.1 <0.3.0`。
+如果安装的 DSH 不提供该认证注册接口（差异很大的构建），插件只告警一次并保持静默，而不是让 DSH 起不来。卸载时注销提供者并释放它创建的 peer。
 
 ## 开发
 
@@ -105,4 +133,4 @@ pnpm test
 pnpm build
 ```
 
-Socket 测试会打开本机回环监听端口，因此运行环境必须允许本地网络绑定。
+`pnpm test` 包含会打开回环监听器的 socket 用例，需要允许本地网络绑定的环境。客户端产物由 `tsdown` 构建；React 由 DSH 的模块表提供，不要把另一份 React 打进 bundle。

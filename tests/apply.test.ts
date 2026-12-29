@@ -1,18 +1,28 @@
 import net from 'node:net'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply } from '../src/host/index.ts'
-import { EXPOSURE_GLOBAL } from '../src/shared/ids.ts'
+import { EXPOSURE_GLOBAL } from '../src/shared/access.ts'
 
 const volatile = <T>(value: T) => ({ get: () => value })
 
-function mount(overrides: Record<string, unknown> = {}, options: { webServer?: Record<string, unknown>, service?: Record<string, unknown> } = {}) {
+interface MountOptions {
+  webServer?: Record<string, unknown>
+  connection?: Record<string, unknown>
+}
+
+function mount(overrides: Record<string, unknown> = {}, options: MountOptions = {}) {
   const injected = new Map<string, (ctx: unknown) => void>()
   const indexListeners: ((table: unknown[]) => void)[] = []
   const cleanups: (() => unknown)[] = []
   const config = {
-    hostsAny: volatile(false), hosts: volatile<string[]>([]), skipAuth: volatile(false),
-    crossSiteNavigation: volatile(false), crossSiteReferrers: volatile<string[]>([]), ownsHost: volatile(false),
-    listenEnabled: volatile(false), listenAddress: volatile('0.0.0.0'), listenPort: volatile(3081), listenAllow: volatile<string[]>([]), peerAllow: volatile<string[]>([]),
+    accessMode: volatile('native'),
+    proxyHeader: volatile(''),
+    proxyValue: volatile(''),
+    ownsHost: volatile(false),
+    listenEnabled: volatile(false),
+    listenAddress: volatile('0.0.0.0'),
+    listenPort: volatile(3081),
+    listenAllow: volatile<string[]>([]),
     ...overrides,
   }
   const effect = (setup: () => unknown): void => {
@@ -33,28 +43,38 @@ function mount(overrides: Record<string, unknown> = {}, options: { webServer?: R
   }
   apply(ctx as never, config as never)
   injected.get('webServer')?.(web)
-  const service: Record<string, unknown> = {
-    trustedHosts: [] as string[], allowsRemoteAuthorities: false, isTrusted: () => true,
-    browserAuth: { isAuthenticated: () => true, authenticateApi: () => undefined, authorizeIndex: () => true, authorizeConnect: () => undefined, authenticatedUrl: (url: string) => url },
-    ...options.service,
+
+  const unregister = vi.fn()
+  const register = vi.fn(() => unregister)
+  const createPeer = vi.fn(() => ({ dispose: vi.fn() }))
+  const service = {
+    createPeer,
+    ...options.connection,
   }
   const connection = {
     connection: service,
+    'connection.authentication': { register, ...options.connection },
     effect,
     on: vi.fn(),
   }
   injected.get('connection')?.(connection)
+
   const configChanged = (): void => { for (const handler of volatileHandlers) handler() }
   const render = (): unknown[] => {
     const table: unknown[] = []
     for (const listener of indexListeners) listener(table)
     return table
   }
+  const exposure = (): { offLoopback: boolean } | undefined => {
+    const row = (render() as { kind: string; name?: string; value?: { offLoopback: boolean } }[])
+      .find(candidate => candidate.kind === 'global' && candidate.name === EXPOSURE_GLOBAL)
+    return row?.value
+  }
   const dispose = async (): Promise<void> => {
     for (const cleanup of cleanups.reverse()) await cleanup()
     await new Promise((resolve) => { setTimeout(resolve, 50) })
   }
-  return { render, configChanged, dispose, service }
+  return { render, exposure, configChanged, dispose, register, unregister, createPeer }
 }
 
 async function freePort(): Promise<number> {
@@ -79,10 +99,27 @@ async function connectTo(port: number): Promise<net.Socket> {
 
 describe('index injection', () => {
   it('always publishes the exposure global and no transport script by default', () => {
-    const rows = mount().render() as { kind: string; name?: string }[]
+    const { render } = mount()
+    const rows = render() as { kind: string; name?: string }[]
     expect(rows.some(row => row.kind === 'global' && row.name === EXPOSURE_GLOBAL)).toBe(true)
     expect(rows.some(row => row.kind === 'script')).toBe(false)
   })
+
+  it('reports a loopback instance as reachable only from this machine', () => {
+    expect(mount().exposure()?.offLoopback).toBe(false)
+    expect(mount({}, { webServer: { host: '127.0.0.2' } }).exposure()?.offLoopback).toBe(false)
+  })
+
+  it('reports an instance bound to another interface as off loopback', () => {
+    expect(mount({}, { webServer: { host: '192.168.1.20' } }).exposure()?.offLoopback).toBe(true)
+  })
+
+  it('reports an extra listener beyond loopback, including the wildcard default', () => {
+    expect(mount({ listenEnabled: volatile(true) }).exposure()?.offLoopback).toBe(true)
+    expect(mount({ listenEnabled: volatile(true), listenAddress: volatile('') }).exposure()?.offLoopback).toBe(true)
+    expect(mount({ listenEnabled: volatile(true), listenAddress: volatile('127.0.0.2') }).exposure()?.offLoopback).toBe(false)
+  })
+
   it('adds the ownsHost declaration only while switched on, read at render time', () => {
     let on = false
     const { render } = mount({ ownsHost: { get: () => on } })
@@ -95,60 +132,51 @@ describe('index injection', () => {
   })
 })
 
-describe('exposure warning', () => {
-  it('warns when login is skipped and a listener beyond loopback opens, including on a live change', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    let listen = false
-    const { configChanged } = mount({ skipAuth: volatile(true), listenEnabled: { get: () => listen }, listenAddress: volatile('0.0.0.0') })
-    expect(warn).not.toHaveBeenCalled()
-    listen = true
-    configChanged()
-    expect(warn).toHaveBeenCalledOnce()
-    expect(String(warn.mock.calls[0]?.[0])).toContain('login is skipped')
-    configChanged()
-    expect(warn).toHaveBeenCalledOnce()
-    warn.mockRestore()
-  })
-  it('does not warn for a loopback-only listener', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    mount({ skipAuth: volatile(true), listenEnabled: volatile(true), listenAddress: volatile('127.0.0.2') })
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
-  })
-  it('does not count a configured entry that is not an authority as exposure', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    mount({ skipAuth: volatile(true), hosts: volatile(['https://bad.example', '*.example']) })
-    expect(warn).not.toHaveBeenCalled()
-    warn.mockRestore()
-  })
-  it('counts a configured authority as exposure', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    mount({ skipAuth: volatile(true), hosts: volatile(['ok.example']) })
-    expect(warn).toHaveBeenCalledOnce()
-    expect(String(warn.mock.calls[0]?.[0])).toContain('login is skipped')
-    warn.mockRestore()
-  })
-})
+describe('access provider', () => {
+  afterEach(() => { vi.restoreAllMocks() })
 
-describe('teardown', () => {
-  it('restores the connection service when the hooks are released', async () => {
-    const { dispose, service } = mount()
-    expect(Object.hasOwn(service['trustedHosts'] as string[], 'some')).toBe(true)
+  it('registers a provider with the authentication service and removes it on teardown', async () => {
+    const { register, unregister, dispose } = mount()
+    expect(register).toHaveBeenCalledOnce()
     await dispose()
-    expect(Object.hasOwn(service['trustedHosts'] as string[], 'some')).toBe(false)
-    expect(service['trustedHosts']).toEqual([])
-    expect(service['allowsRemoteAuthorities']).toBe(false)
+    expect(unregister).toHaveBeenCalledOnce()
   })
-})
 
-describe('peer allowlist notice', () => {
-  it('warns once when an allowlist is set but the web server cannot enforce it', () => {
+  it('reports once when the installed shape has no authentication service', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { configChanged } = mount({ peerAllow: volatile(['192.0.2.0/24']) })
+    const injected: ((ctx: unknown) => void)[] = []
+    const ctx = {
+      logger: { warn: vi.fn() },
+      on: vi.fn(),
+      inject: (_names: string[], callback: (ctx: unknown) => void) => { injected.push(callback) },
+    }
+    apply(ctx as never, { accessMode: volatile('native') } as never)
+    injected[0]?.({ connection: { createPeer: vi.fn() }, effect: vi.fn(), on: vi.fn() })
+    expect(warn.mock.calls.some(call => String(call[0]).includes('connection.authentication'))).toBe(true)
+    warn.mockRestore()
+  })
+
+  it('warns once when a non-native mode admits every visitor, and again after switching back', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    let mode = 'proxy'
+    const { configChanged } = mount({ accessMode: { get: () => mode } })
     expect(warn).toHaveBeenCalledOnce()
-    expect(String(warn.mock.calls[0]?.[0])).toContain('peer allowlist')
+    expect(String(warn.mock.calls[0]?.[0])).toContain('admitted as the owner')
     configChanged()
     expect(warn).toHaveBeenCalledOnce()
+    mode = 'native'
+    configChanged()
+    expect(warn).toHaveBeenCalledOnce()
+    mode = 'open'
+    configChanged()
+    expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+  })
+
+  it('keeps quiet in native mode', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    mount({ accessMode: volatile('native') })
+    expect(warn).not.toHaveBeenCalled()
     warn.mockRestore()
   })
 })
@@ -163,6 +191,7 @@ describe('extra listener', () => {
     await dispose()
     warn.mockRestore()
   })
+
   it('refuses a connection when DSH has no listener port to forward to', async () => {
     const port = await freePort()
     const { dispose } = mount({ listenEnabled: volatile(true), listenAddress: volatile('127.0.0.1'), listenPort: volatile(port) })
@@ -171,6 +200,7 @@ describe('extra listener', () => {
     expect(socket.destroyed).toBe(true)
     await dispose()
   })
+
   it('forwards to the port the web server listens on', async () => {
     const upstream = net.createServer((socket) => { socket.pipe(socket) })
     await new Promise<void>((resolve) => { upstream.listen(0, '127.0.0.1', () => { resolve() }) })
@@ -189,31 +219,5 @@ describe('extra listener', () => {
     socket.destroy()
     await dispose()
     await new Promise<void>((resolve) => { upstream.close(() => { resolve() }) })
-  })
-})
-
-describe('web server shapes', () => {
-  it('installs the peer gate when the web server exposes its node server', async () => {
-    const on = vi.fn()
-    const off = vi.fn()
-    const { dispose } = mount({ peerAllow: volatile(['192.0.2.0/24']) }, { webServer: { server: { on, off } } })
-    expect(on).toHaveBeenCalledWith('connection', expect.any(Function))
-    await dispose()
-    expect(off).toHaveBeenCalledWith('connection', expect.any(Function))
-  })
-  it('treats a connection service without a trusted-host list as having none', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    const { render } = mount({ skipAuth: volatile(true) }, { service: { trustedHosts: new Set(['cli.example']) } })
-    const global = (render() as { kind: string; name?: string; value?: { cliHosts?: string[] } }[])
-      .find(row => row.kind === 'global' && row.name === EXPOSURE_GLOBAL)
-    expect(global?.value?.cliHosts).toEqual([])
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('different shape'))
-    warn.mockRestore()
-  })
-  it('counts an empty listen address as the wildcard beyond loopback', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    mount({ skipAuth: volatile(true), listenEnabled: volatile(true), listenAddress: volatile(''), listenPort: volatile(0) })
-    expect(warn.mock.calls.some(call => String(call[0]).includes('login is skipped'))).toBe(true)
-    warn.mockRestore()
   })
 })

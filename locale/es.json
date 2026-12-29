@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Confianza del proxy",
-    "description": "Ejecuta la interfaz web de DSH detrás de un proxy inverso con autenticación y permite controlar por separado la confianza de hosts, el inicio de sesión, la navegación entre sitios y los listeners de red."
+    "description": "Abre la interfaz web de DSH desde otro dispositivo, un proxy inverso, una VPN o una red de contenedores, eligiendo explícitamente a quién admite el Host."
   }
 }

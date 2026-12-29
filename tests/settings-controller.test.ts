@@ -1,13 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SettingsFormScope, SettingsFormScopeSnapshot } from '@deepseek-ai/dsh-client-ui-primitives'
 
-vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
+vi.mock('../src/client/settings/primitives.ts', () => ({
   SettingsFormModel: class {
     private readonly unsubscribe: () => void
     private project: (() => unknown) | undefined
 
-    constructor(private readonly scope: SettingsFormScope<ProxyTrustSettings>, private readonly specs: { field: string; format(value: unknown): string }[]) {
-      this.unsubscribe = scope.subscribe(() => undefined)
+    constructor(
+      private readonly scope: { getSnapshot(): { status: string; writable: boolean } & { value?: Record<string, unknown> } },
+      private readonly specs: { field: string; format(value: unknown): string }[],
+    ) {
+      this.unsubscribe = vi.fn()
     }
 
     bind(project: () => unknown) {
@@ -16,7 +18,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
     }
 
     field(name: string) {
-      const value = this.scope.getSnapshot().value?.[name as keyof ProxyTrustSettings]
+      const value = this.scope.getSnapshot().value?.[name]
       const spec = this.specs.find(candidate => candidate.field === name)
       return { text: spec?.format(value) ?? '', overridden: value !== undefined, invalid: false }
     }
@@ -38,29 +40,23 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
 
 import { ProxyTrustSettingsController } from '../src/client/settings/controller.ts'
 import type { ProxyTrustSettings } from '../src/client/settings/fields.ts'
-import { EXPOSURE_GLOBAL } from '../src/shared/ids.ts'
+import { EXPOSURE_GLOBAL } from '../src/shared/access.ts'
 
 function setup(value: ProxyTrustSettings = {}) {
-  let listener: (() => void) | undefined
   const unsubscribe = vi.fn()
-  const snapshot: SettingsFormScopeSnapshot<ProxyTrustSettings> = {
+  const snapshot = {
     status: 'ready',
     value,
     base: {},
     user: value,
     writable: true,
     revision: 1,
-  }
-  const scope: SettingsFormScope<ProxyTrustSettings> = {
+    subscribe: vi.fn(),
     getSnapshot: () => snapshot,
-    subscribe: (next) => {
-      listener = next
-      return unsubscribe
-    },
     mutate: vi.fn(async () => true),
   }
-  const controller = new ProxyTrustSettingsController(scope)
-  return { controller, face: controller.inject(), listener: () => listener, unsubscribe }
+  const controller = new ProxyTrustSettingsController(snapshot as never)
+  return { controller, face: controller.inject(), unsubscribe }
 }
 
 afterEach(() => {
@@ -68,36 +64,60 @@ afterEach(() => {
 })
 
 describe('ProxyTrustSettingsController', () => {
-  it('projects form fields and CLI hosts into the settings state', () => {
-    ;(globalThis as Record<string, unknown>)[EXPOSURE_GLOBAL] = { cliHosts: ['proxy.example'] }
-    const { controller, face, unsubscribe } = setup({ hosts: ['configured.example'] })
+  it('projects every form field into the settings state', () => {
+    const { controller, face } = setup({
+      accessMode: 'proxy',
+      proxyHeader: 'x-proxy-trust',
+      proxyValue: 'secret',
+      ownsHost: true,
+      listenEnabled: true,
+      listenAddress: '0.0.0.0',
+      listenPort: 3081,
+      listenAllow: ['192.0.2.0/24'],
+    })
     const state = face.hooks.proxyTrustSettings.getSnapshot()
 
     expect(state.available).toBe(true)
-    expect(state.hosts.text).toBe('configured.example')
-    expect(state.cliHosts).toEqual(['proxy.example'])
+    expect(state.accessMode.text).toBe('proxy')
+    expect(state.proxyHeader.text).toBe('x-proxy-trust')
+    expect(state.proxyValue.text).toBe('secret')
+    expect(state.ownsHost.text).toBe('true')
+    expect(state.listenEnabled.text).toBe('true')
+    expect(state.listenAddress.text).toBe('0.0.0.0')
+    expect(state.listenPort.text).toBe('3081')
+    expect(state.listenAllow.text).toBe('192.0.2.0/24')
     expect(state.exposed).toBe(true)
+    expect(state.offLoopback).toBe(false)
 
     controller.dispose()
-    expect(unsubscribe).toHaveBeenCalledOnce()
   })
 
-  it('treats a non-loopback or invalid enabled listener as exposed', () => {
-    for (const listenAddress of ['0.0.0.0', 'not-an-ip']) {
-      const { controller, face } = setup({ listenEnabled: true, listenAddress })
-      expect(face.hooks.proxyTrustSettings.getSnapshot().exposed).toBe(true)
-      controller.dispose()
-    }
-  })
-
-  it('keeps a loopback-only default configuration unexposed', () => {
-    const { controller, face } = setup({ listenEnabled: true, listenAddress: '127.0.0.1' })
+  it('shows omitted fields as empty and stays unexposed in native mode', () => {
+    const { controller, face } = setup()
     const state = face.hooks.proxyTrustSettings.getSnapshot()
 
-    expect(state.exposed).toBe(false)
-    expect(state.skipAuth.text).toBe('false')
+    expect(state.accessMode.text).toBe('native')
+    expect(state.proxyHeader.text).toBe('')
     expect(state.listenPort.text).toBe('')
+    expect(state.ownsHost.text).toBe('false')
+    expect(state.exposed).toBe(false)
+    controller.dispose()
+  })
 
+  it('takes the reachability fact from the page global the host filled', () => {
+    ;(globalThis as Record<string, unknown>)[EXPOSURE_GLOBAL] = { offLoopback: true }
+    const { controller, face } = setup()
+    expect(face.hooks.proxyTrustSettings.getSnapshot().offLoopback).toBe(true)
+    controller.dispose()
+  })
+
+  it('exposes the form actions and the bound store', () => {
+    const { controller, face } = setup()
+    expect(face.hooks.proxyTrustSettings).toBeDefined()
+    expect(face.edit).toBeTypeOf('function')
+    expect(face.resetField).toBeTypeOf('function')
+    expect(face.save).toBeTypeOf('function')
+    expect(face.discard).toBeTypeOf('function')
     controller.dispose()
   })
 })

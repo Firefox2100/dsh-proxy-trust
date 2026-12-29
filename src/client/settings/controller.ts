@@ -6,25 +6,30 @@ import {
   type SettingsFormScope,
   type SettingsFormShell,
 } from './primitives.ts'
-import { EXPOSURE_GLOBAL, type ProxyTrustExposure } from '../../shared/ids.ts'
-import { DEFAULT_LISTEN_ADDRESS, isLoopbackAddress, normalizeBindAddress } from '../../shared/net.ts'
-import { hostsField, listenAddressField, listenAllowField, listenPortField, peerAllowField, referrersField, switchField, type ProxyTrustSettings } from './fields.ts'
+import { EXPOSURE_GLOBAL, type ProxyTrustExposure } from '../../shared/access.ts'
+import {
+  accessModeField,
+  listenAddressField,
+  listenAllowField,
+  listenPortField,
+  proxyHeaderField,
+  proxyValueField,
+  switchField,
+  type ProxyTrustSettings,
+} from './fields.ts'
 
 export interface ProxyTrustSettingsState extends SettingsFormShell {
-  hostsAny: SettingsFieldState
-  hosts: SettingsFieldState
-  skipAuth: SettingsFieldState
-  crossSiteNavigation: SettingsFieldState
-  crossSiteReferrers: SettingsFieldState
+  accessMode: SettingsFieldState
+  proxyHeader: SettingsFieldState
+  proxyValue: SettingsFieldState
   ownsHost: SettingsFieldState
   listenEnabled: SettingsFieldState
   listenAddress: SettingsFieldState
   listenPort: SettingsFieldState
   listenAllow: SettingsFieldState
-  peerAllow: SettingsFieldState
-  /** Authorities accepted because of `--trusted-host`; read-only here. */
-  cliHosts: readonly string[]
-  /** Whether, as staged, the instance accepts requests for hosts other than localhost. */
+  /** Whether the host says this instance can be reached from another address. */
+  offLoopback: boolean
+  /** Whether, as staged, anyone who can reach the instance is admitted as the owner. */
   exposed: boolean
 }
 
@@ -35,55 +40,42 @@ export interface ProxyTrustSettingsFace extends SettingsFormActions {
   }
 }
 
-/** Reads what the host placed on the page; empty when absent (a host without the plugin's index row). */
-function cliHostsOnPage(): readonly string[] {
+/** Reads what the host placed on the page; absent when the host has no index row here. */
+function offLoopbackOnPage(): boolean {
   const exposure = (globalThis as Record<string, unknown>)[EXPOSURE_GLOBAL] as Partial<ProxyTrustExposure> | undefined
-  return Array.isArray(exposure?.cliHosts) ? exposure.cliHosts : []
+  return exposure?.offLoopback === true
 }
 
-/** Stages the reverse-proxy form over the host plugin's configuration entry. */
+/** Stages the remote-access form over the host plugin's configuration entry. */
 export class ProxyTrustSettingsController {
   private readonly form: SettingsFormModel<ProxyTrustSettings>
   private readonly store: SnapshotStore<ProxyTrustSettingsState>
 
   constructor(scope: SettingsFormScope<ProxyTrustSettings>) {
     this.form = new SettingsFormModel(scope, [
-      switchField('hostsAny'),
-      hostsField,
-      switchField('skipAuth'),
-      switchField('crossSiteNavigation'),
-      referrersField,
+      accessModeField('accessMode'),
+      proxyHeaderField('proxyHeader'),
+      proxyValueField('proxyValue'),
       switchField('ownsHost'),
       switchField('listenEnabled'),
       listenAddressField,
       listenPortField,
       listenAllowField,
-      peerAllowField,
     ])
     this.store = this.form.bind(() => {
-      const hostsAny = this.form.field('hostsAny')
-      const hosts = this.form.field('hosts')
-      const cliHosts = cliHostsOnPage()
-      const listenEnabled = this.form.field('listenEnabled')
-      const listenAddress = this.form.field('listenAddress')
-      // An address that does not parse is shown as exposed: the save is blocked, but the warning errs safe.
-      const bound = normalizeBindAddress(listenAddress.text.trim() === '' ? DEFAULT_LISTEN_ADDRESS : listenAddress.text)
-      const listensBeyondLoopback = listenEnabled.text === 'true' && (bound === undefined || !isLoopbackAddress(bound))
+      const accessMode = this.form.field('accessMode')
       return {
         ...this.form.shell(),
-        hostsAny,
-        hosts,
-        skipAuth: this.form.field('skipAuth'),
-        crossSiteNavigation: this.form.field('crossSiteNavigation'),
-        crossSiteReferrers: this.form.field('crossSiteReferrers'),
+        accessMode,
+        proxyHeader: this.form.field('proxyHeader'),
+        proxyValue: this.form.field('proxyValue'),
         ownsHost: this.form.field('ownsHost'),
-        listenEnabled,
-        listenAddress,
+        listenEnabled: this.form.field('listenEnabled'),
+        listenAddress: this.form.field('listenAddress'),
         listenPort: this.form.field('listenPort'),
         listenAllow: this.form.field('listenAllow'),
-        peerAllow: this.form.field('peerAllow'),
-        cliHosts,
-        exposed: hostsAny.text === 'true' || hosts.text.trim() !== '' || cliHosts.length > 0 || listensBeyondLoopback,
+        offLoopback: offLoopbackOnPage(),
+        exposed: accessMode.text !== 'native',
       }
     })
   }

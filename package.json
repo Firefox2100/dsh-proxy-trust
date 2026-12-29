@@ -1,7 +1,7 @@
 {
   "name": "dsh-proxy-trust",
-  "version": "0.1.2",
-  "description": "Run the DeepSeek Harness Web UI behind an authenticating reverse proxy, with separate controls for hosts, login, cross-site navigation, and network listening.",
+  "version": "0.2.0",
+  "description": "Reach the DeepSeek Harness web UI from another device, a proxy, a VPN or a container network, with an explicit choice of who the Host admits.",
   "author": {
     "name": "Firefox2100",
     "url": "https://github.com/Firefox2100"
@@ -18,7 +18,7 @@
   },
   "engines": {
     "node": ">=22",
-    "dsh": ">=0.2.2-rc.1 <0.3.0"
+    "dsh": ">=0.3.0-rc.1 <0.4.0"
   },
   "dsh": {
     "bundle": {
@@ -27,7 +27,8 @@
     "client": {
       "inject": [
         "@deepseek-ai/dsh-client-locale",
-        "@deepseek-ai/dsh-client-ui-settings"
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-primitives"
       ],
       "platform": "web"
     }
@@ -35,7 +36,8 @@
   "keywords": [
     "deepseek-harness",
     "dsh",
-    "reverse-proxy"
+    "reverse-proxy",
+    "remote-access"
   ],
   "license": "GPL-3.0-only",
   "repository": {
@@ -69,26 +71,26 @@
     "prepack": "pnpm run build"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh": ">=0.2.2-rc.1 <0.3.0",
+    "@deepseek-ai/dsh": ">=0.3.0-rc.1 <0.4.0",
     "@deepseek-ai/schemastery": "^3.18.4"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "^4.0.5",
-    "@deepseek-ai/cordis-plugin-loader": "^1.0.6",
-    "@deepseek-ai/dsh-client-connection": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-locale": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-store": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-primitives": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-renderer": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-settings": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-client-ui-slots": "0.2.2-rc.3",
-    "@deepseek-ai/dsh-host-webserver": "0.2.2-rc.3",
-    "@deepseek-ai/schemastery": "^3.18.5",
+    "@deepseek-ai/cordis": "^4.2.0",
+    "@deepseek-ai/cordis-plugin-loader": "^1.2.0",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-store": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-settings": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.1",
+    "@deepseek-ai/dsh-host-webserver": "0.3.0-rc.1",
+    "@deepseek-ai/schemastery": "^3.20.0",
     "@types/node": "^22.20.0",
-    "@types/react": "~18.3.31",
+    "@types/react": "^19.3.1",
     "@vitest/coverage-v8": "^4.1.12",
     "lightningcss": "^1.33.0",
-    "react": "^18.3.1",
+    "react": "^19.3.1",
     "tsdown": "^0.22.2",
     "typescript": "^6.0.3",
     "vitest": "^4.1.8"

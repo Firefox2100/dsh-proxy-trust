@@ -1,22 +1,23 @@
 import type { Context } from '@deepseek-ai/cordis'
-// Type-only: these pull in the Context and SlotMap augmentations this feature relies on.
+// Type-only: these pull in the Context, locale and slot augmentations this feature relies on.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import { ENTRY_ID } from '../../shared/ids.ts'
+import { ENTRY_ID } from '../../shared/access.ts'
 import { ProxyTrustSettingsController } from './controller.ts'
 import { dictionaries, type SettingsLocaleKey } from './locales.ts'
 import { ProxyTrustSectionSlot } from './SectionBoundary.tsx'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     'proxyTrust.settings': SettingsLocaleKey
   }
 }
 
+/** The copy namespace owned by this plugin. */
 const NAMESPACE = 'proxyTrust.settings'
 
-/** Adds the Reverse proxy section to the settings modal. */
+/** Adds the remote-access section to the settings page. */
 export function registerSettings(ctx: Context): void {
   const t = ctx.locale.bind(NAMESPACE)
   ctx.effect(() => ctx.locale.register(NAMESPACE, dictionaries), 'dsh-proxy-trust: settings dictionaries')

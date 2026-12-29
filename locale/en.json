@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Proxy Trust",
-    "description": "Run the DSH Web UI behind an authenticating reverse proxy, with separate controls for host trust, login, cross-site navigation, and network listeners."
+    "description": "Open the DeepSeek Harness web UI from another device, a reverse proxy, a VPN or a container network, with an explicit choice of who the Host admits."
   }
 }

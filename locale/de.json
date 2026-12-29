@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Proxy-Vertrauen",
-    "description": "Betreibt die DSH-Weboberfläche hinter einem authentifizierenden Reverse-Proxy und steuert Host-Vertrauen, Anmeldung, websiteübergreifende Navigation und Netzwerk-Listener getrennt."
+    "description": "Öffnen Sie die DSH-Weboberfläche von einem anderen Gerät, einem Reverse-Proxy, einem VPN oder einem Container-Netzwerk und legen Sie fest, wen der Host zulässt."
   }
 }
