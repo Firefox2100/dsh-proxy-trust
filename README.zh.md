@@ -25,8 +25,8 @@ DSH 回答两个独立的问题：
 
 ## 要求
 
-- DSH `>=0.3.0-rc.1 <0.4.0`。DSH 0.2.x 的认证结构不同，已不再支持。
-- Node.js 22 或更新（DSH 0.3.0 本身要求 24.22.3+）。
+- DSH `>=0.4.0-rc.1 <0.5.0`。DSH 0.3.x 的服务名为 `connection.authentication`，已不再支持；0.2.x 同样不支持。
+- Node.js 22 或更新（DSH 0.4.0 本身要求 24.22.3+）。
 
 ## 安装
 
@@ -49,6 +49,7 @@ dsh plugin --profile dev add link:D:/path/to/dsh-proxy-trust
 | `accessMode` | `native`、`proxy`、`open`，含义见上表。 |
 | `proxyHeader` | `proxy` 模式读取的请求头名，默认 `x-dsh-proxy-trust`；比较前统一转小写。 |
 | `proxyValue` | `proxy` 模式要求的请求头值。留空表示接受任意值，适合由代理覆盖写入的场景。 |
+| `crossSiteNavigation` | 浏览器从其它站点跳转而来（例如 Cloudflare Access 等代理的登录后重定向属于跨站导航，DSH 0.4 的栅栏默认返回 403）时仍加载页面。只放宽对 `/` 或 `/index.html` 的顶层 `GET`，并且仍经过 DSH 自己的 Host 检查和凭证验证；API 调用、脚本和 WebSocket 仍被拒绝。默认关闭。 |
 | `ownsHost` | 在页面上设置 `__DSH_TRANSPORT__.ownsHost`，DSH 于是把页面当作本机页面：设置文档、「打开配置文件」、文件浏览等本机能力可用，即使页面是用其他地址打开的。下次加载页面时生效。 |
 | `listenEnabled` | 额外开一个 TCP 监听器并转发到 DSH 自己的监听器，在 DSH 不支持通配绑定时提供网络绑定。 |
 | `listenAddress` | 额外监听器的地址。留空或 `0.0.0.0` 表示所有 IPv4 接口；IPv6 用 `::`。 |
@@ -120,7 +121,7 @@ DSH 拒绝 `0.0.0.0`/`::`，因为那会一次暴露所有接口。`listenEnable
 
 ## 兼容性
 
-插件只使用公开扩展点：用 `connection.authentication.register(provider)` 接纳请求，用页面契约 `__DSH_TRANSPORT__.ownsHost` 声明本机页面，用 `webServer.port`/`webServer.host` 定位转发目标。不包装任何私有成员。
+插件只使用公开扩展点：用 `connection:authentication.register(provider)` 接纳请求，用页面契约 `__DSH_TRANSPORT__.ownsHost` 声明本机页面，用 `webServer.port`/`webServer.host` 定位转发目标。不包装任何私有成员。
 
 如果安装的 DSH 不提供该认证注册接口（差异很大的构建），插件只告警一次并保持静默，而不是让 DSH 起不来。卸载时注销提供者并释放它创建的 peer。
 

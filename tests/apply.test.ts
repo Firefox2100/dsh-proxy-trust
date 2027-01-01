@@ -18,6 +18,7 @@ function mount(overrides: Record<string, unknown> = {}, options: MountOptions = 
     accessMode: volatile('native'),
     proxyHeader: volatile(''),
     proxyValue: volatile(''),
+    crossSiteNavigation: volatile(false),
     ownsHost: volatile(false),
     listenEnabled: volatile(false),
     listenAddress: volatile('0.0.0.0'),
@@ -53,7 +54,7 @@ function mount(overrides: Record<string, unknown> = {}, options: MountOptions = 
   }
   const connection = {
     connection: service,
-    'connection.authentication': { register, ...options.connection },
+    'connection:authentication': { register, ...options.connection },
     effect,
     on: vi.fn(),
   }
@@ -152,7 +153,7 @@ describe('access provider', () => {
     }
     apply(ctx as never, { accessMode: volatile('native') } as never)
     injected[0]?.({ connection: { createPeer: vi.fn() }, effect: vi.fn(), on: vi.fn() })
-    expect(warn.mock.calls.some(call => String(call[0]).includes('connection.authentication'))).toBe(true)
+    expect(warn.mock.calls.some(call => String(call[0]).includes('connection:authentication'))).toBe(true)
     warn.mockRestore()
   })
 

@@ -143,6 +143,7 @@ export function ProxyTrustSection(props: ProxyTrustSectionProps) {
 
         <div className={css.group} data-testid="proxy-trust-browser">
           <h3 className={css.heading}>{t('pageTitle')}</h3>
+          {toggle('crossSiteNavigation', 'crossSiteNavigation', 'crossSiteNavigationHint')}
           {toggle('ownsHost', 'ownsHost', 'ownsHostHint')}
         </div>
       </SettingsForm>

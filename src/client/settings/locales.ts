@@ -47,6 +47,8 @@ export type SettingsLocaleKey =
   | 'listenAllowHint'
   | 'listenAllowPlaceholder'
   | 'pageTitle'
+  | 'crossSiteNavigation'
+  | 'crossSiteNavigationHint'
   | 'ownsHost'
   | 'ownsHostHint'
   | 'warningTitle'
@@ -97,6 +99,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Networks allowed to connect, such as 192.0.2.0/24 or fd00::/8. Empty allows any source.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Browser',
+    crossSiteNavigation: 'Allow arriving from another site',
+    crossSiteNavigationHint: 'Load the page when a browser is sent here from another site, such as a proxy\'s post-login redirect. Only the top-level page load is affected; API calls, scripts and WebSockets keep the cross-site refusal.',
     ownsHost: 'Treat the page as local',
     ownsHostHint: 'Tell the browser half the page owns its host, so settings and other local-only features work from another device.',
     warningTitle: 'Remote access is on',
@@ -145,6 +149,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: '允许连接的网段，例如 192.0.2.0/24 或 fd00::/8。留空允许任意来源。',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: '浏览器',
+    crossSiteNavigation: '允许从其它站点跳转进入',
+    crossSiteNavigationHint: '当浏览器由其它站点（例如代理的登录后重定向）带到这里时仍加载页面。仅影响顶层页面加载；API 调用、脚本和 WebSocket 仍拒绝跨站请求。',
     ownsHost: '把页面视作本地',
     ownsHostHint: '告诉浏览器端该页面拥有自己的主机，使设置等仅限本地的功能在其它设备上可用。',
     warningTitle: '远程访问已开启',
@@ -193,6 +199,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: '接続を許すネットワーク。192.0.2.0/24 や fd00::/8 など。空欄ならすべて許可。',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'ブラウザー',
+    crossSiteNavigation: '他のサイトからの遷移を許可',
+    crossSiteNavigationHint: 'プロキシのログイン後リダイレクトなど、別のサイトからブラウザーが遷移してきたときもページを読み込みます。対象はトップレベルのページ読み込みのみで、API 呼び出し、スクリプト、WebSocket のクロスサイト拒否は変わりません。',
     ownsHost: 'ページをローカルとして扱う',
     ownsHostHint: 'ブラウザー側にこのページが自分のホストを持つと伝え、設定などローカル専用の機能を別端末から使えるようにします。',
     warningTitle: 'リモートアクセスが有効です',
@@ -241,6 +249,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Redes con permiso de conexión, como 192.0.2.0/24 o fd00::/8. Vacío permite cualquiera.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Navegador',
+    crossSiteNavigation: 'Permitir llegar desde otro sitio',
+    crossSiteNavigationHint: 'Carga la página cuando otro sitio envía al navegador aquí, como la redirección tras el inicio de sesión de un proxy. Solo afecta a la carga de la página de nivel superior; las llamadas a la API, los scripts y los WebSockets siguen rechazando lo entre sitios.',
     ownsHost: 'Tratar la página como local',
     ownsHostHint: 'Indica a la parte del navegador que la página posee su host, para que los ajustes y otras funciones locales funcionen desde otro dispositivo.',
     warningTitle: 'El acceso remoto está activo',
@@ -289,6 +299,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Réseaux autorisés à se connecter, par exemple 192.0.2.0/24 ou fd00::/8. Vide autorise toute source.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Navigateur',
+    crossSiteNavigation: 'Autoriser l\'arrivée depuis un autre site',
+    crossSiteNavigationHint: 'Charge la page lorsqu\'un autre site y envoie le navigateur, comme la redirection d\'un proxy après connexion. Seul le chargement de la page de premier niveau est concerné ; les appels d\'API, scripts et WebSockets continuent de refuser les requêtes inter-sites.',
     ownsHost: 'Traiter la page comme locale',
     ownsHostHint: 'Indique à la partie navigateur que la page possède son hôte, pour que les réglages et autres fonctions locales marchent depuis un autre appareil.',
     warningTitle: 'L\u2019accès distant est actif',
@@ -337,6 +349,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Netze, die sich verbinden dürfen, etwa 192.0.2.0/24 oder fd00::/8. Leer erlaubt jede Quelle.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Browser',
+    crossSiteNavigation: 'Aufruf von einer anderen Website erlauben',
+    crossSiteNavigationHint: 'Lädt die Seite, wenn ein Browser von einer anderen Website hierher geleitet wird, etwa durch die Weiterleitung eines Proxys nach der Anmeldung. Betroffen ist nur das Laden der Seite auf oberster Ebene; API-Aufrufe, Skripte und WebSockets werden weiterhin websiteübergreifend abgelehnt.',
     ownsHost: 'Seite als lokal behandeln',
     ownsHostHint: 'Teilt der Browserseite mit, dass sie ihren Host besitzt, damit Einstellungen und andere lokale Funktionen von einem anderen Gerät aus funktionieren.',
     warningTitle: 'Fernzugriff ist aktiv',
@@ -385,6 +399,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Сети, которым разрешено подключаться, например 192.0.2.0/24 или fd00::/8. Пусто — любой источник.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Браузер',
+    crossSiteNavigation: 'Разрешить переход с другого сайта',
+    crossSiteNavigationHint: 'Загружает страницу, когда браузер попадает сюда с другого сайта, например после перенаправления прокси после входа. Затрагивается только загрузка страницы верхнего уровня; вызовы API, скрипты и WebSocket по-прежнему отклоняют межсайтовые запросы.',
     ownsHost: 'Считать страницу локальной',
     ownsHostHint: 'Сообщает браузерной части, что страница владеет своим хостом, чтобы настройки и другие локальные функции работали с другого устройства.',
     warningTitle: 'Удалённый доступ включён',
@@ -433,6 +449,8 @@ export const dictionaries: Dictionaries<SettingsLocaleKey> = {
     listenAllowHint: 'Redes com permissão de conectar, como 192.0.2.0/24 ou fd00::/8. Vazio permite qualquer origem.',
     listenAllowPlaceholder: '192.0.2.0/24, fd00::/8',
     pageTitle: 'Navegador',
+    crossSiteNavigation: 'Permitir chegar de outro site',
+    crossSiteNavigationHint: 'Carrega a página quando o navegador é enviado para cá por outro site, como o redirecionamento de um proxy após o login. Afeta apenas o carregamento da página de nível superior; chamadas de API, scripts e WebSockets continuam recusando pedidos entre sites.',
     ownsHost: 'Tratar a página como local',
     ownsHostHint: 'Informa à parte do navegador que a página possui o próprio host, para que configurações e outros recursos locais funcionem a partir de outro dispositivo.',
     warningTitle: 'O acesso remoto está ativo',

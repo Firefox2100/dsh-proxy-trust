@@ -25,8 +25,8 @@ This plugin only answers the second question. The fence is untouched, so a page 
 
 ## Requirements
 
-- DSH `>=0.3.0-rc.1 <0.4.0`. DSH 0.2.x used a different authentication shape and is no longer supported.
-- Node.js 22 or later (DSH 0.3.0 itself asks for 24.22.3+).
+- DSH `>=0.4.0-rc.1 <0.5.0`. DSH 0.3.x named the service `connection.authentication` and is no longer supported; neither is 0.2.x.
+- Node.js 22 or later (DSH 0.4.0 itself asks for 24.22.3+).
 
 ## Install
 
@@ -49,6 +49,7 @@ Settings appear under **Settings → Proxy Trust**.
 | `accessMode` | `native`, `proxy`, or `open`, as described above. |
 | `proxyHeader` | Header name for `proxy` mode. Default `x-dsh-proxy-trust`; lowercased before comparison. |
 | `proxyValue` | Value the header must carry in `proxy` mode. Empty accepts any value, which suits a proxy that overwrites the header. |
+| `crossSiteNavigation` | Loads the page when a browser arrives from another site (a proxy's post-login redirect, such as Cloudflare Access, is a cross-site navigation and gets 403 from DSH 0.4's fence otherwise). Only a top-level `GET` of `/` or `/index.html` is relaxed, and it still goes through DSH's own Host check and credential verification; API calls, scripts and WebSockets stay refused. Default off. |
 | `ownsHost` | Sets `__DSH_TRANSPORT__.ownsHost` on the page. DSH then treats the page as local — the settings document, "open configuration file", and the file browse action become available — even when it was opened under another address. Affects the next page load. |
 | `listenEnabled` | Opens a second TCP listener and forwards it to DSH's own listener, providing wildcard or network binding without changing DSH's bind address. |
 | `listenAddress` | Address for the extra listener. Empty or `0.0.0.0` means every IPv4 interface; use `::` for IPv6. |
@@ -120,7 +121,7 @@ Consequences:
 
 ## Compatibility
 
-The plugin uses public extension points: `connection.authentication.register(provider)` for admission, `__DSH_TRANSPORT__.ownsHost` for the page contract, and `webServer.port`/`webServer.host` for the forwarder target. It wraps no private members.
+The plugin uses public extension points: `connection:authentication.register(provider)` for admission, `__DSH_TRANSPORT__.ownsHost` for the page contract, and `webServer.port`/`webServer.host` for the forwarder target. It wraps no private members.
 
 If the installed DSH does not expose the authentication registration (a very different build), the plugin warns once and stays out of the way instead of stopping DSH. Unloading it unregisters the provider and disposes the peer it created.
 

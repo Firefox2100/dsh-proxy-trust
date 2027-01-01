@@ -8,6 +8,7 @@ import { DEFAULT_LISTEN_ADDRESS, isLoopbackAddress, normalizeBindAddress } from 
 import { installAccess, type AuthenticationLike, type ConnectionLike } from './access.ts'
 import { Config } from './config.ts'
 import { Forwarder } from './forwarder.ts'
+import { admitCrossSiteNavigation, type AdmitLike, type NavigationRequest } from './navigation.ts'
 
 export const name = 'dsh-proxy-trust'
 
@@ -29,7 +30,7 @@ type IndexRow =
  * Bring DSH to a reverse proxy, a VPN or a container network.
  *
  * Nothing here is required at load: the access provider attaches once
- * `connection.authentication` exists and reports, rather than throws, when the
+ * `connection:authentication` exists and reports, rather than throws, when the
  * installed DSH exposes a different shape. Every switch is read per request,
  * so edits made in Settings (or the profile patch) apply without a reload.
  * @param ctx - plugin context.
@@ -51,16 +52,24 @@ export function apply(ctx: Context, config: Config): void {
   }
   const accessMode = () => toAccessMode(config.accessMode.get()) ?? 'native'
 
-  ctx.inject(['connection', 'connection.authentication'], (c) => {
+  ctx.inject(['connection', 'connection:authentication', 'webServer'], (c) => {
     const uninstall = installAccess(
       c.connection as unknown as ConnectionLike,
-      c['connection.authentication'] as unknown as AuthenticationLike,
+      c['connection:authentication'] as unknown as AuthenticationLike,
       {
         settings: () => ({ mode: accessMode, header: () => config.proxyHeader.get(), value: () => config.proxyValue.get() }),
         warn,
       },
     )
     if (uninstall !== undefined) c.effect(() => uninstall, 'dsh-proxy-trust: access provider')
+
+    // Asked before Connection's own listener (prepend), but only ever relaxes one marker on one request shape;
+    // everything else returns undefined and falls through to it.
+    c.on('webserver/authorize', (request, _policy) => admitCrossSiteNavigation(
+      c.connection as unknown as AdmitLike,
+      request as unknown as NavigationRequest,
+      config.crossSiteNavigation.get(),
+    ) as never, { prepend: true })
 
     // Say once, per transition, that this instance now signs every visitor in.
     let warned = false

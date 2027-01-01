@@ -22,6 +22,7 @@ export interface ProxyTrustSettingsState extends SettingsFormShell {
   accessMode: SettingsFieldState
   proxyHeader: SettingsFieldState
   proxyValue: SettingsFieldState
+  crossSiteNavigation: SettingsFieldState
   ownsHost: SettingsFieldState
   listenEnabled: SettingsFieldState
   listenAddress: SettingsFieldState
@@ -56,6 +57,7 @@ export class ProxyTrustSettingsController {
       accessModeField('accessMode'),
       proxyHeaderField('proxyHeader'),
       proxyValueField('proxyValue'),
+      switchField('crossSiteNavigation'),
       switchField('ownsHost'),
       switchField('listenEnabled'),
       listenAddressField,
@@ -69,6 +71,7 @@ export class ProxyTrustSettingsController {
         accessMode,
         proxyHeader: this.form.field('proxyHeader'),
         proxyValue: this.form.field('proxyValue'),
+        crossSiteNavigation: this.form.field('crossSiteNavigation'),
         ownsHost: this.form.field('ownsHost'),
         listenEnabled: this.form.field('listenEnabled'),
         listenAddress: this.form.field('listenAddress'),

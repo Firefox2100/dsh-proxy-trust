@@ -33,7 +33,7 @@ export interface ConnectionLike {
   createPeer(options: { principal: { kind: 'owner' } }): PeerLike
 }
 
-/** The `connection.authentication` members this plugin uses. */
+/** The `connection:authentication` members this plugin uses. */
 export interface AuthenticationLike {
   register(provider: { authenticate(request: TrustRequestLike): PeerLike | undefined }): () => unknown
 }
@@ -64,7 +64,7 @@ export type Uninstall = () => void
  * `proxy` mode narrows that to requests carrying the header the proxy adds.
  *
  * @param connection - the `connection` service.
- * @param authentication - the `connection.authentication` service.
+ * @param authentication - the `connection:authentication` service.
  * @param deps - live settings and a warning sink.
  * @returns the disposer, or undefined when the installed DSH exposes a different shape.
  */
@@ -78,7 +78,7 @@ export function installAccess(
     return undefined
   }
   if (typeof authentication?.register !== 'function') {
-    deps.warn('connection.authentication has no register(); remote access stays off')
+    deps.warn('connection:authentication has no register(); remote access stays off')
     return undefined
   }
 

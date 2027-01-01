@@ -7,6 +7,7 @@ export interface ProxyTrustSettings {
   accessMode?: string
   proxyHeader?: string
   proxyValue?: string
+  crossSiteNavigation?: boolean
   ownsHost?: boolean
   listenEnabled?: boolean
   listenAddress?: string

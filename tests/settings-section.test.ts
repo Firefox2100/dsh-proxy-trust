@@ -24,6 +24,7 @@ function state(overrides: Record<string, unknown> = {}) {
     accessMode: field('native'),
     proxyHeader: field(),
     proxyValue: field(),
+    crossSiteNavigation: field(),
     ownsHost: field(),
     listenEnabled: field(),
     listenAddress: field(),
@@ -92,6 +93,7 @@ describe('ProxyTrustSection', () => {
       accessMode: field('proxy'),
       proxyHeader: field('x-proxy-trust'),
       listenEnabled: field('true'),
+      crossSiteNavigation: field('false'),
       ownsHost: field('true'),
       exposed: true,
     }))

@@ -15,6 +15,8 @@ export interface Config {
   proxyHeader: Volatile<string>
   /** When non-empty, `proxy` mode requires this exact header value. */
   proxyValue: Volatile<string>
+  /** Let DSH load the page when another site sent the browser here, such as a proxy's post-login redirect. */
+  crossSiteNavigation: Volatile<boolean>
   /** Tell the browser this page runs on the machine that owns the instance, unlocking features meant for local use. */
   ownsHost: Volatile<boolean>
   /** Also listen on `listenAddress:listenPort` and forward every connection to DSH's own listener. */
@@ -31,6 +33,7 @@ export const Config = z.object({
   accessMode: z.union([...ACCESS_MODES]).default('native').volatile(),
   proxyHeader: z.string().default(DEFAULT_PROXY_HEADER).volatile(),
   proxyValue: z.string().default('').volatile(),
+  crossSiteNavigation: z.boolean().default(false).volatile(),
   ownsHost: z.boolean().default(false).volatile(),
   listenEnabled: z.boolean().default(false).volatile(),
   listenAddress: z.string().default(DEFAULT_LISTEN_ADDRESS).volatile(),
